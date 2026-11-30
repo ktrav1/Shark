@@ -42,7 +42,7 @@
 </div>
 
 <div id="toast"></div>
-<div id="hint">F fullscreen &nbsp;·&nbsp; M mirror &nbsp;·&nbsp; C switch camera &nbsp;·&nbsp; I list cameras &nbsp;·&nbsp; D motion view &nbsp;·&nbsp; E metrics &nbsp;·&nbsp; L download log<br>
+<div id="hint">F fullscreen &nbsp;·&nbsp; M mirror &nbsp;·&nbsp; V flip up/down &nbsp;·&nbsp; C switch camera &nbsp;·&nbsp; I list cameras &nbsp;·&nbsp; D motion view &nbsp;·&nbsp; E metrics &nbsp;·&nbsp; L download log<br>
   <b>Character:</b> K or 1 / 2 / 3 &nbsp;·&nbsp; S on/off &nbsp;·&nbsp; <b>Focus:</b> P mode &nbsp;·&nbsp; Z draw zone &nbsp;·&nbsp; X clear zone &nbsp;·&nbsp; R release &nbsp;·&nbsp; H hide</div>
 
 <script>
@@ -126,7 +126,7 @@ const camCanvas = document.createElement('canvas'); camCanvas.width = SW; camCan
 const cctx = camCanvas.getContext('2d', { willReadFrequently: true });
 
 let camOn = false, stream = null, devices = [], devIdx = 0;
-let mirror = false, sens = 1, demo = false, debug = false, havePrev = false, lastVT = -1;
+let mirror = false, flipY = false, sens = 1, demo = false, debug = false, havePrev = false, lastVT = -1;
 
 /* ------------------------------------------------------------------ */
 /* Focus filters: zone + "one person" lock                            */
@@ -218,6 +218,7 @@ function processCamera() {
   const thr = 24 / sens, range = 35 / sens;
   let over = 0;
   for (let y = 0; y < SH; y++) {
+    const dy = flipY ? SH - 1 - y : y;
     for (let x = 0; x < SW; x++) {
       const i = y * SW + x, p = i * 4;
       const g = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
@@ -225,7 +226,8 @@ function processCamera() {
       const diff = havePrev ? Math.abs(g - prev[i]) : 0;
       const v = diff > thr ? Math.min(1, (diff - thr) / range) : 0;
       if (diff > thr) over++;
-      raw[y * SW + (mirror ? SW - 1 - x : x)] = v;
+      const dx = mirror ? SW - 1 - x : x;
+      raw[dy * SW + dx] = v;
     }
   }
   for (let i = 0; i < prev.length; i++) prev[i] = prev[i] * 0.4 + cur[i] * 0.6;
@@ -496,7 +498,7 @@ let fronds = [];
 const WEED = ['#00ffaa', '#00ffc4', '#36f9b2', '#00e88c', '#5fffd2'];
 function buildFronds() {
   fronds = [];
-  const nc = Math.round(9 * dens);
+  const nc = Math.round(4 * dens);
   for (let c = 0; c < nc; c++) {
     const cx = rand(0.03, 0.97) * W, cy = rand(0.05, 0.95) * H;
     const n = 7 + ((Math.random() * 6) | 0);
@@ -921,9 +923,7 @@ function drawShark() {
   for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(D[1].x + Nn[1].x * Wd[1] * 0.85 * s, D[1].y + Nn[1].y * Wd[1] * 0.85 * s, 3 * sc, 0, TAU); ctx.fill(); }
 }
 
-/* ---------- Friendly fish (clownfish + blue tang) ----------
-   Built on the same bendy spine + smooth outline system as the shark,
-   so they curve, undulate and turn naturally instead of rotating stiffly. */
+/* ---------- Friendly fish (clownfish + blue tang) ---------- */
 function samp(geo, f) {
   const N = shark.N, i = Math.min(Math.floor(f), N - 2), u = f - i;
   const a = geo.D[i], b = geo.D[i + 1], na = geo.Nn[i], nb = geo.Nn[i + 1];
@@ -957,26 +957,18 @@ function sidePatch(geo, s, f0, f1, kIn, kOutFn) {
 
 const SPEC = {
   clown: {
-    prof: [0.08, 0.42, 0.72, 0.92, 1.0, 0.97, 0.88, 0.75, 0.60, 0.46, 0.34, 0.26, 0.21, 0.18, 0.17, 0.17],
-    w: 0.135, amp: 0.06, k: 0.55, pm: 1.35, eyeF: 1.7, eyeK: 0.68, eyeR: 0.024, finSpread: 0.175, tailW: 0.115
+    prof: [0.28, 0.62, 0.82, 0.92, 1.0, 0.97, 0.88, 0.75, 0.60, 0.46, 0.34, 0.26, 0.21, 0.18, 0.17, 0.17],
+    w: 0.135, amp: 0.03, k: 0.45, pm: 1.35, eyeF: 1.7, eyeK: 0.68, eyeR: 0.024, finSpread: 0.175, tailW: 0.115
   },
   tang: {
-  prof: [
-    0.08, 0.38, 0.66, 0.85,
-    0.96, 1.00, 0.96, 0.86,
-    0.72, 0.56, 0.42, 0.31,
-    0.23, 0.17, 0.15, 0.15
-  ],
-  w: 0.15,
-  amp: 0.06,
-  k: 0.55,
-  pm: 1.3,
-  eyeF: 1.7,
-  eyeK: 0.68,
-  eyeR: 0.026,
-  finSpread: 0.18,
-  tailW: 0.15
-}
+    prof: [
+      0.08, 0.38, 0.66, 0.85,
+      0.96, 1.00, 0.96, 0.86,
+      0.72, 0.56, 0.42, 0.31,
+      0.23, 0.17, 0.15, 0.15
+    ],
+    w: 0.125, amp: 0.03, k: 0.45, pm: 1.3, eyeF: 1.7, eyeK: 0.68, eyeR: 0.026, finSpread: 0.18, tailW: 0.15
+  }
 };
 const LOOK = {
   clown: { base: '#d93d00', mid: '#ff6a10', hi: 'rgba(255,185,90,0.75)', tail0: '#ff5e08', tail1: 'rgba(255,170,70,0.85)', fin: 'rgba(255,125,35,0.93)', edge: 'rgba(30,10,5,0.85)', rim: 'rgba(255,225,170,0.9)', glow: 'rgba(255,130,40,0.55)' },
@@ -995,28 +987,12 @@ function friendTail(geo, S, dir, ox, oy) {
     c = pt(0.10, T); p = pt(0.22, T * 0.55); ctx.quadraticCurveTo(c[0], c[1], p[0], p[1]);
     c = pt(0.28, 0); p = pt(0.22, -T * 0.55); ctx.quadraticCurveTo(c[0], c[1], p[0], p[1]);
     c = pt(0.10, -T); p = pt(0, -w0); ctx.quadraticCurveTo(c[0], c[1], p[0], p[1]);
-  }  else {
-  // Blue tang: broad yellow fan-shaped tail
-
-  // Upper edge opens outward
-  c = pt(0.09, T * 0.75);
-  p = pt(0.22, T);
-  ctx.quadraticCurveTo(c[0], c[1], p[0], p[1]);
-
-  // Almost straight outer edge with a very shallow notch
-  c = pt(0.20, T * 0.45);
-  p = pt(0.19, 0);
-  ctx.quadraticCurveTo(c[0], c[1], p[0], p[1]);
-
-  c = pt(0.20, -T * 0.45);
-  p = pt(0.22, -T);
-  ctx.quadraticCurveTo(c[0], c[1], p[0], p[1]);
-
-  // Lower edge returns smoothly to the body
-  c = pt(0.09, -T * 0.75);
-  p = pt(0, -w0);
-  ctx.quadraticCurveTo(c[0], c[1], p[0], p[1]);
-}
+  } else {
+    c = pt(0.09, T * 0.75); p = pt(0.22, T); ctx.quadraticCurveTo(c[0], c[1], p[0], p[1]);
+    c = pt(0.20, T * 0.45); p = pt(0.19, 0); ctx.quadraticCurveTo(c[0], c[1], p[0], p[1]);
+    c = pt(0.20, -T * 0.45); p = pt(0.22, -T); ctx.quadraticCurveTo(c[0], c[1], p[0], p[1]);
+    c = pt(0.09, -T * 0.75); p = pt(0, -w0); ctx.quadraticCurveTo(c[0], c[1], p[0], p[1]);
+  }
   ctx.closePath();
   return pt;
 }
@@ -1029,19 +1005,16 @@ function drawFriend() {
   const phase = shark.ph * S.pm;
   const spread = S.finSpread * (1 + 0.22 * Math.sin(phase * 0.9));
 
-  // swayed tail direction + extra flick
   let tdx = D[N - 1].x - D[N - 3].x, tdy = D[N - 1].y - D[N - 3].y;
   const tl = Math.hypot(tdx, tdy) || 1; tdx /= tl; tdy /= tl;
   const flick = 0.3 * Math.sin(phase - (N + 1) * S.k), cf = Math.cos(flick), sf = Math.sin(flick);
   const dir = { x: tdx * cf - tdy * sf, y: tdx * sf + tdy * cf };
 
-  // shadow
   ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
   ctx.beginPath(); smoothClosed(ctx, sharkOutline(geo, 1, so, sy)); ctx.fill();
   friendTail(geo, S, dir, so, sy); ctx.fill();
   for (const s of [-1, 1]) { finPath(geo, 3, 5, 7, s, spread, so, sy); ctx.fill(); }
 
-  // tail fin with soft gradient and fin rays
   const e = D[N - 1];
   const tg = ctx.createLinearGradient(e.x, e.y, e.x + dir.x * L * 0.26, e.y + dir.y * L * 0.26);
   tg.addColorStop(0, K.tail0); tg.addColorStop(1, K.tail1);
@@ -1057,14 +1030,12 @@ function drawFriend() {
   friendTail(geo, S, dir, 0, 0);
   ctx.strokeStyle = K.edge; ctx.lineWidth = 1.6 * sc; ctx.lineJoin = 'round'; ctx.stroke();
 
-  // side fins (pectoral big, pelvic small)
   for (const s of [-1, 1]) {
     ctx.fillStyle = K.fin; ctx.strokeStyle = K.edge; ctx.lineWidth = 2.3 * sc;
     finPath(geo, 3, 5, 7, s, spread, 0, 0); ctx.fill(); ctx.stroke();
     finPath(geo, 8, 9, 10, s, spread * 0.5, 0, 0); ctx.fill(); ctx.stroke();
   }
 
-  // body: layered smooth outlines for a rounded, glowing volume
   ctx.save();
   ctx.beginPath(); smoothClosed(ctx, sharkOutline(geo, 1, 0, 0));
   ctx.shadowColor = K.glow; ctx.shadowBlur = 16 * sc;
@@ -1072,7 +1043,6 @@ function drawFriend() {
   ctx.restore();
   ctx.beginPath(); smoothClosed(ctx, sharkOutline(geo, 0.72, 0, 0)); ctx.fillStyle = K.mid; ctx.fill();
 
-  // markings clipped to the body so they bend with the spine
   ctx.save();
   ctx.beginPath(); smoothClosed(ctx, sharkOutline(geo, 1, 0, 0)); ctx.clip();
   if (kind === 'clown') {
@@ -1088,14 +1058,12 @@ function drawFriend() {
   }
   ctx.restore();
 
-  // soft highlight + back sheen + rim
   ctx.beginPath(); smoothClosed(ctx, sharkOutline(geo, 0.34, 0, 0)); ctx.fillStyle = K.hi; ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2.2 * sc; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.moveTo(D[3].x, D[3].y); for (let i = 4; i <= 9; i++) ctx.lineTo(D[i].x, D[i].y); ctx.stroke();
   ctx.beginPath(); smoothClosed(ctx, sharkOutline(geo, 1, 0, 0));
   ctx.strokeStyle = K.rim; ctx.lineWidth = 1.8 * sc; ctx.stroke();
 
-  // gill lines
   ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1.3 * sc;
   for (const s of [-1, 1]) {
     const p = samp(geo, 3.0);
@@ -1106,7 +1074,6 @@ function drawFriend() {
     ctx.stroke();
   }
 
-  // big glossy eyes
   const er = L * S.eyeR, ep = samp(geo, S.eyeF);
   for (const s of [-1, 1]) {
     const ex = ep.x + ep.nx * ep.w * S.eyeK * s, ey = ep.y + ep.ny * ep.w * S.eyeK * s;
@@ -1247,7 +1214,6 @@ function setHero(key, quiet) {
 }
 function nextHero() { setHero(HERO_ORDER[(HERO_ORDER.indexOf(shark.char) + 1) % HERO_ORDER.length]); }
 pickerEl.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setHero(b.dataset.hero); });
-// keep clicks on the picker from creating water ripples / zone drags
 for (const ev of ['pointerdown', 'pointermove', 'pointerup']) pickerEl.addEventListener(ev, e => e.stopPropagation());
 
 function stopCamera() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; camOn = false; }
@@ -1315,6 +1281,7 @@ window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'f') toggleFullscreen();
   else if (k === 'm') { mirror = !mirror; mf.fill(0); trail.fill(0); toast('Mirror ' + (mirror ? 'on' : 'off')); }
+  else if (k === 'v') { flipY = !flipY; mf.fill(0); trail.fill(0); toast('Flip up/down ' + (flipY ? 'on' : 'off')); }
   else if (k === 'd') { debug = !debug; }
   else if (k === 'c') nextCamera();
   else if (k === 'i') listCameras();
