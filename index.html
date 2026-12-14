@@ -141,8 +141,35 @@ let lock = null;
 let zoneEdit = false, dragA = null;
 const LOCK_R = 11, LOCK_HOLD = 5000;
 const MODE_NAMES = ['All movement', 'Only inside the zone', 'One person (largest mover in the zone)'];
-function saveSettings() { try { localStorage.setItem('cl-focus-dark', JSON.stringify({ zone, pmode, minArea })); } catch (e) { } }
-function loadSettings() { try { const o = JSON.parse(localStorage.getItem('cl-focus-dark') || 'null'); if (o) { zone = o.zone || null; pmode = o.pmode | 0; minArea = o.minArea || 10; } } catch (e) { } }
+function saveSettings() {
+  try {
+    localStorage.setItem('cl-focus-dark', JSON.stringify({
+      zone, pmode, minArea,
+      sens, mirror, flipY,
+      heroOn: shark.on, demo, debug, showMetricsOverlay
+    }));
+  } catch (e) { }
+}
+function loadSettings() {
+  try {
+    const o = JSON.parse(localStorage.getItem('cl-focus-dark') || 'null');
+    if (o) {
+      zone = o.zone || null;
+      pmode = o.pmode | 0;
+      minArea = o.minArea || 10;
+      if (typeof o.sens === 'number' && isFinite(o.sens)) sens = clamp(o.sens, 0.4, 4);
+      if (typeof o.mirror === 'boolean') mirror = o.mirror;
+      if (typeof o.flipY === 'boolean') flipY = o.flipY;
+      if (typeof o.heroOn === 'boolean') shark.on = o.heroOn;
+      if (typeof o.demo === 'boolean') demo = o.demo;
+      if (typeof o.debug === 'boolean') debug = o.debug;
+      if (typeof o.showMetricsOverlay === 'boolean') {
+        showMetricsOverlay = o.showMetricsOverlay;
+        $('metrics-panel').classList.toggle('show', showMetricsOverlay);
+      }
+    }
+  } catch (e) { }
+}
 
 function filterCandidates(now) {
   if (pmode >= 1 && zone) {
@@ -1878,6 +1905,7 @@ function setHero(key, quiet) {
   layoutChain(shark.hx, shark.hy, shark.h);
   shark.tgt = null; shark.chasing = false;
   try { localStorage.setItem('cl-hero', key); } catch (e) { }
+  saveSettings();
   syncPicker();
   if (!quiet) {
     toast('Main character: ' + CHARS[key].label, 2200);
@@ -1944,7 +1972,7 @@ window.addEventListener('pointerup', () => {
   const r = dragA.rect; dragA = null;
   if (r.x1 - r.x0 > 0.05 && r.y1 - r.y0 > 0.05) {
     zone = r; lock = null; saveSettings();
-    if (pmode === 0) { pmode = 1; toast('Zone set. Mode: ' + MODE_NAMES[pmode] + ' (P to change)', 3500); }
+    if (pmode === 0) { pmode = 1; saveSettings(); toast('Zone set. Mode: ' + MODE_NAMES[pmode] + ' (P to change)', 3500); }
     else toast('Zone set', 2000);
   }
 });
@@ -1953,19 +1981,19 @@ function toggleFullscreen() { if (document.fullscreenElement) document.exitFulls
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'f') toggleFullscreen();
-  else if (k === 'm') { mirror = !mirror; mf.fill(0); trail.fill(0); toast('Mirror ' + (mirror ? 'on' : 'off')); }
-  else if (k === 'v') { flipY = !flipY; mf.fill(0); trail.fill(0); toast('Flip up/down ' + (flipY ? 'on' : 'off')); }
-  else if (k === 'd') { debug = !debug; }
+  else if (k === 'm') { mirror = !mirror; mf.fill(0); trail.fill(0); saveSettings(); toast('Mirror ' + (mirror ? 'on' : 'off')); }
+  else if (k === 'v') { flipY = !flipY; mf.fill(0); trail.fill(0); saveSettings(); toast('Flip up/down ' + (flipY ? 'on' : 'off')); }
+  else if (k === 'd') { debug = !debug; saveSettings(); }
   else if (k === 'c') nextCamera();
   else if (k === 'i') listCameras();
-  else if (k === 'a') { demo = !demo; toast('Demo swimmer ' + (demo ? 'on' : 'off')); }
+  else if (k === 'a') { demo = !demo; saveSettings(); toast('Demo swimmer ' + (demo ? 'on' : 'off')); }
   else if (k === 't') startVisitor(true);
   else if (k === 'k') nextHero();
   else if (k === '1') setHero('shark');
   else if (k === '2') setHero('clown');
   else if (k === '3') setHero('tang');
-  else if (k === 's') { shark.on = !shark.on; if (shark.on) initShark(); toast(CH().label + (shark.on ? ' on' : ' off')); }
-  else if (k === 'e') { showMetricsOverlay = !showMetricsOverlay; $('metrics-panel').classList.toggle('show', showMetricsOverlay); toast('Metrics overlay ' + (showMetricsOverlay ? 'on' : 'off')); }
+  else if (k === 's') { shark.on = !shark.on; if (shark.on) initShark(); saveSettings(); toast(CH().label + (shark.on ? ' on' : ' off')); }
+  else if (k === 'e') { showMetricsOverlay = !showMetricsOverlay; $('metrics-panel').classList.toggle('show', showMetricsOverlay); saveSettings(); toast('Metrics overlay ' + (showMetricsOverlay ? 'on' : 'off')); }
   else if (k === 'l') { exportLogsToFile(); }
   else if (k === 'r') { lock = null; mf.fill(0); toast('Released: the next person to move will be followed'); }
   else if (k === 'h') { hintEl.classList.toggle('show'); }
@@ -1974,8 +2002,8 @@ window.addEventListener('keydown', e => {
   else if (k === 'x') { zone = null; lock = null; saveSettings(); toast('Zone cleared: whole view is active'); }
   else if (k === '[') { minArea = Math.max(2, minArea - 2); saveSettings(); toast('Minimum size to follow: ' + minArea); }
   else if (k === ']') { minArea = Math.min(80, minArea + 2); saveSettings(); toast('Minimum size to follow: ' + minArea); }
-  else if (k === '-' || k === '_') { sens = Math.max(0.4, sens / 1.2); toast('Sensitivity ' + sens.toFixed(2)); }
-  else if (k === '=' || k === '+') { sens = Math.min(4, sens * 1.2); toast('Sensitivity ' + sens.toFixed(2)); }
+  else if (k === '-' || k === '_') { sens = Math.max(0.4, sens / 1.2); saveSettings(); toast('Sensitivity ' + sens.toFixed(2)); }
+  else if (k === '=' || k === '+') { sens = Math.min(4, sens * 1.2); saveSettings(); toast('Sensitivity ' + sens.toFixed(2)); }
 });
 window.addEventListener('resize', resize);
 
